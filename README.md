@@ -10,6 +10,10 @@ money is spent, not reported after.
 It speaks the OpenAI chat-completions API, so an existing application adopts it by changing one
 line, its base URL.
 
+**Result:** of 10 expensive requests sent at once against a $1 daily cap, 3 were answered and 7
+refused before reaching the model, because each could have cost up to about $0.30; the whole demo
+spent $0.003401. [How it was measured](#try-it-in-a-minute-with-no-api-keys)
+
 ---
 
 ## The problem
@@ -288,6 +292,20 @@ with replicas) is expected; Redis Cluster is not supported.
 - **`simulated`** calls nothing. `fail_with` and `fail_times` make it fail on purpose (the first
   N calls, or every call when `fail_times` is 0), `latency_ms` slows it down, and `reply` sets its
   answer.
+
+## What broke
+
+- **A racy store fails the cap test, on purpose.** A passing test means little unless it would
+  catch the bug. A copy of the Redis store that checks the cap and then holds the money in two
+  separate round trips, the race the Lua script exists to prevent, admits more than the cap allows
+  on the same burst of 600 reservations, and a test checks that it does.
+- **Timezones didn't resolve on Windows.** Python's `zoneinfo` needs a timezone database, and
+  Windows and slim containers have none of their own, so even the default "UTC" couldn't be found.
+  The package now depends on `tzdata`, and the default timezone is checked like any other value, so
+  a missing database shows up as a config problem, not a crash once the router starts.
+- **A 404 was in the wrong group.** The plan returned a provider's 404 straight to the caller, as a
+  client error. While building it moved to "skip to the next model": the caller asked for a
+  policy, so a provider that doesn't know the model name points at the config, not the request.
 
 ## What it does not do
 
