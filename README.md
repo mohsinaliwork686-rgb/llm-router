@@ -268,6 +268,12 @@ Labels only ever carry names from the config, never anything a caller typed, so 
 cannot multiply the number of series. Keep `/metrics` on an internal network: it shows spend per
 client.
 
+The metrics count requests; they don't show one request's path. For that,
+[agent-trace](https://github.com/mohsinaliwork686-rgb/agent-trace) traces the router from outside,
+with no change here: its `examples/llm_router_trace.py` wraps each provider adapter and shows the
+demo's fallback chain (`frontier` failing with 503 and retried, `backup` skipped on 401, `budget`
+answering) as sibling spans with their costs, and the cap's refusals as events on the request.
+
 ## Running several routers
 
 With `store: {type: redis}`, every router reads and writes the same caps. Reserving runs as one Lua
